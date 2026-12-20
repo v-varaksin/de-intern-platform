@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DE Prep | Платформа подготовки к IT-стажировкам</title>
-  <meta name="description" content="Интерактивная платформа для подготовки к стажировкам Data Engineer и BI-аналитика за 6 недель: теория, 28 практических задач, симулятор собеседования и план проектов." />
+  <title>DE Workbench | Подготовка к стажировкам Data Engineer и BI</title>
+  <meta name="description" content="Инженерная платформа подготовки к IT-стажировкам Data Engineer и BI-аналитика за 42 дня: живой SQL в браузере, 44 реальные задачи с собесов, 20 уроков, календарь успехов." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,31 +17,35 @@
       <div class="brand">
         <div class="brand-mark">DE</div>
         <div>
-          <div class="brand-title">Data Intern Prep</div>
-          <div class="brand-sub">SQL · Python · ETL · Docker</div>
+          <div class="brand-title">DE Workbench</div>
+          <div class="brand-sub">42 дня · Intern Prep</div>
         </div>
       </div>
 
       <nav class="nav" id="main-nav" aria-label="Разделы платформы">
         <button type="button" class="nav-item active" data-view="dashboard">
-          <span>Обзор</span>
+          <span>Обзор и Календарь</span>
           <span class="nav-meta" id="nav-total-pct">0%</span>
         </button>
-        <button type="button" class="nav-item" data-view="roadmap">
-          <span>Маршрут (6 нед)</span>
-          <span class="nav-meta" id="nav-roadmap-cnt">0/24</span>
+        <button type="button" class="nav-item" data-view="calendar">
+          <span>План (42 дня)</span>
+          <span class="nav-meta" id="nav-days-cnt">0/42</span>
         </button>
         <button type="button" class="nav-item" data-view="lessons">
-          <span>Теория</span>
-          <span class="nav-meta" id="nav-lessons-cnt">0/15</span>
+          <span>База знаний</span>
+          <span class="nav-meta" id="nav-lessons-cnt">0/24</span>
         </button>
         <button type="button" class="nav-item" data-view="trainer">
-          <span>Тренажёр</span>
-          <span class="nav-meta" id="nav-tasks-cnt">0/28</span>
+          <span>Тренажёр задач</span>
+          <span class="nav-meta" id="nav-tasks-cnt">0/44</span>
+        </button>
+        <button type="button" class="nav-item" data-view="sandbox">
+          <span>SQL Песочница</span>
+          <span class="nav-meta" id="nav-sql-status">SQLite</span>
         </button>
         <button type="button" class="nav-item" data-view="interview">
           <span>Собеседование</span>
-          <span class="nav-meta" id="nav-cards-cnt">0/20</span>
+          <span class="nav-meta" id="nav-cards-cnt">0/33</span>
         </button>
         <button type="button" class="nav-item" data-view="projects">
           <span>Пет-проекты</span>
@@ -47,9 +54,13 @@
       </nav>
 
       <div class="sidebar-footer">
+        <div class="streak-pill">
+          <span class="muted">Серия дней</span>
+          <strong class="mono" id="sidebar-streak">0 дн</strong>
+        </div>
         <div class="mini-progress">
           <div class="mini-progress-top">
-            <span>Общий прогресс</span>
+            <span>Готовность</span>
             <span class="mono" id="sidebar-pct">0%</span>
           </div>
           <div class="bar-track"><div class="bar-fill" id="sidebar-bar" style="width:0%"></div></div>
@@ -63,52 +74,105 @@
       <section class="view active" id="view-dashboard">
         <header class="page-head">
           <div>
-            <p class="eyebrow">Программа на 6–8 недель</p>
-            <h1>Подготовка к стажировке Data Engineer / BI</h1>
+            <p class="eyebrow">Data Engineer / BI Analyst / Data Analyst</p>
+            <h1>Рабочая панель подготовки</h1>
           </div>
-          <button type="button" class="btn-primary" id="btn-continue">Продолжить обучение</button>
+          <div class="btn-row">
+            <button type="button" class="btn-ghost" id="btn-open-sandbox">Открыть SQL</button>
+            <button type="button" class="btn-primary" id="btn-continue">Продолжить День 1</button>
+          </div>
         </header>
 
         <div class="stats-grid" id="dash-stats"></div>
 
-        <div class="card dash-next" id="dash-next-block"></div>
+        <!-- Activity Heatmap + Daily Focus -->
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Календарь успехов (8 недель)</h2>
+                <p class="muted small">Каждый решённый урок, задача или карточка закрашивает день</p>
+              </div>
+              <div class="heatmap-legend">
+                <span class="muted small">Меньше</span>
+                <span class="hm-cell lv0"></span>
+                <span class="hm-cell lv1"></span>
+                <span class="hm-cell lv2"></span>
+                <span class="hm-cell lv3"></span>
+                <span class="hm-cell lv4"></span>
+                <span class="muted small">Больше</span>
+              </div>
+            </div>
+            <div class="heatmap-wrap" id="activity-heatmap"></div>
+            <div class="heatmap-foot">
+              <span class="muted small" id="heatmap-info">Наведи на клетку, чтобы увидеть детали дня</span>
+              <span class="mono small" id="today-goal-label">Сегодня: 0 / 3 действий</span>
+            </div>
+          </div>
 
-        <details class="card settings-details">
-          <summary>Резервная копия и сброс прогресса</summary>
+          <div class="card" id="dash-today-card"></div>
+        </div>
+
+        <!-- Competency Readiness Matrix -->
+        <div class="card" style="margin-top: 16px;">
+          <div class="card-head">
+            <div>
+              <h2>Матрица готовности к отборам</h2>
+              <p class="muted small">Реальный стек стажировок Яндекса, Т-Банка, Ozon, Авито, 2ГИС, ЦФТ и Сбера</p>
+            </div>
+            <span class="badge" id="readiness-badge">Начало пути</span>
+          </div>
+          <div class="comp-grid" id="competency-matrix"></div>
+        </div>
+
+        <!-- Collapsed Backup Settings -->
+        <details class="card settings-details" style="margin-top: 16px;">
+          <summary>Резервная копия прогресса (JSON) и сброс</summary>
           <div class="settings-body">
-            <p class="muted">Весь прогресс хранится локально в браузере (localStorage). Можно сохранить файл копии или перенести прогресс на другой компьютер.</p>
+            <p class="muted small">Весь прогресс и календарь активности сохраняются в браузере (localStorage). Экспортируй JSON, чтобы не потерять историю при переустановке системы.</p>
             <div class="btn-row">
               <button type="button" class="btn-ghost" id="btn-export">Экспорт JSON</button>
               <label class="btn-ghost file-label">
                 Импорт JSON
                 <input type="file" id="input-import" accept=".json" hidden />
               </label>
-              <button type="button" class="btn-danger" id="btn-reset">Сбросить прогресс</button>
+              <button type="button" class="btn-danger" id="btn-reset">Сбросить всё</button>
             </div>
           </div>
         </details>
       </section>
 
-      <!-- ROADMAP -->
-      <section class="view" id="view-roadmap">
+      <!-- 42-DAY PLAN -->
+      <section class="view" id="view-calendar">
         <header class="page-head">
           <div>
-            <p class="eyebrow">Схема обучения</p>
-            <h1>Маршрут на 6 недель</h1>
+            <p class="eyebrow">Пошаговая схема обучения</p>
+            <h1>План на каждый день (6 недель / 42 дня)</h1>
           </div>
-          <span class="mono muted" id="roadmap-summary">0 / 24 этапов</span>
+          <span class="mono muted" id="calendar-summary">Закрыто дней: 0 / 42</span>
         </header>
-        <div class="stack" id="roadmap-list"></div>
+
+        <div class="calendar-layout">
+          <div class="card">
+            <div class="card-head" style="margin-bottom: 12px;">
+              <h2>Выбери день</h2>
+              <span class="muted small">Клик по дню открывает задачи дня</span>
+            </div>
+            <div id="days-grid-wrap" class="weeks-stack"></div>
+          </div>
+
+          <div class="card day-detail-pane" id="day-detail-pane"></div>
+        </div>
       </section>
 
       <!-- LESSONS -->
       <section class="view" id="view-lessons">
         <header class="page-head">
           <div>
-            <p class="eyebrow">База знаний</p>
-            <h1>Теория и ловушки с собеседований</h1>
+            <p class="eyebrow">Теория без воды</p>
+            <h1>База знаний (24 урока)</h1>
           </div>
-          <span class="mono muted" id="lessons-summary">0 / 15 пройдено</span>
+          <span class="mono muted" id="lessons-summary">0 / 24 пройдено</span>
         </header>
 
         <div class="split-layout">
@@ -121,18 +185,37 @@
       <section class="view" id="view-trainer">
         <header class="page-head">
           <div>
-            <p class="eyebrow">Практика руками</p>
-            <h1>Тренажёр задач: SQL, Python, ETL, Docker</h1>
+            <p class="eyebrow">Реальные задачи с отборов</p>
+            <h1>Тренажёр (44 задачи · Live SQLite)</h1>
           </div>
-          <span class="mono muted" id="trainer-summary">0 / 28 решено</span>
+          <div class="btn-row">
+            <label class="toggle-wrap" title="Скрывает подсказки и эталонные решения, как на лайв-кодинге в Яндексе и Т-Банке">
+              <input type="checkbox" id="toggle-blind-mode" />
+              <span>Режим собеса</span>
+            </label>
+            <span class="mono muted" id="trainer-summary">0 / 44 решено</span>
+          </div>
         </header>
 
-        <div class="filter-bar" id="trainer-filters">
-          <button type="button" class="pill active" data-topic="all">Все (28)</button>
-          <button type="button" class="pill" data-topic="SQL">SQL</button>
-          <button type="button" class="pill" data-topic="Python">Python</button>
-          <button type="button" class="pill" data-topic="БД и ETL">БД и ETL</button>
-          <button type="button" class="pill" data-topic="Git и Docker">Git и Docker</button>
+        <div class="filter-rows">
+          <div class="filter-bar" id="trainer-topic-filters">
+            <button type="button" class="pill active" data-topic="all">Все (44)</button>
+            <button type="button" class="pill" data-topic="SQL База">SQL База</button>
+            <button type="button" class="pill" data-topic="SQL Оконные">SQL Оконные</button>
+            <button type="button" class="pill" data-topic="Python">Python</button>
+            <button type="button" class="pill" data-topic="БД и ETL">DWH / ETL / Airflow</button>
+            <button type="button" class="pill" data-topic="Git и Docker">Linux / Git / Docker</button>
+          </div>
+          <div class="filter-bar" id="trainer-company-filters">
+            <span class="muted small" style="align-self:center; margin-right:4px;">Компания:</span>
+            <button type="button" class="pill active" data-comp="all">Все</button>
+            <button type="button" class="pill" data-comp="Яндекс">Яндекс</button>
+            <button type="button" class="pill" data-comp="Т-Банк">Т-Банк</button>
+            <button type="button" class="pill" data-comp="Ozon">Ozon</button>
+            <button type="button" class="pill" data-comp="Авито">Авито</button>
+            <button type="button" class="pill" data-comp="2ГИС">2ГИС</button>
+            <button type="button" class="pill" data-comp="Сбер">Сбер</button>
+          </div>
         </div>
 
         <div class="split-layout">
@@ -141,16 +224,47 @@
         </div>
       </section>
 
+      <!-- SQL SANDBOX -->
+      <section class="view" id="view-sandbox">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">Живой движок SQLite WebAssembly</p>
+            <h1>SQL Песочница</h1>
+          </div>
+          <span class="badge" id="sandbox-engine-badge">Загрузка движка...</span>
+        </header>
+
+        <div class="split-layout">
+          <div class="list-pane" id="sandbox-tables"></div>
+          <div class="content-pane card">
+            <div class="card-head" style="margin-bottom: 8px;">
+              <h2>Свободный SQL-запрос</h2>
+              <span class="muted small mono">Ctrl + Enter для запуска</span>
+            </div>
+            <textarea id="sandbox-editor" class="code-input" spellcheck="false">SELECT u.city, COUNT(o.order_id) AS paid_orders, SUM(o.amount) AS revenue
+FROM users u
+LEFT JOIN orders o ON u.id = o.user_id AND o.status = 'paid'
+GROUP BY u.city
+ORDER BY revenue DESC;</textarea>
+            <div class="btn-row">
+              <button type="button" class="btn-primary" id="btn-run-sandbox">Выполнить SQL</button>
+              <button type="button" class="btn-ghost" id="btn-clear-sandbox">Очистить</button>
+            </div>
+            <div id="sandbox-output" style="margin-top: 14px;"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- INTERVIEW -->
       <section class="view" id="view-interview">
         <header class="page-head">
           <div>
-            <p class="eyebrow">Самопроверка</p>
-            <h1>Симулятор вопросов техсобеса</h1>
+            <p class="eyebrow">Устный техсобес</p>
+            <h1>Симулятор вопросов (33 карточки)</h1>
           </div>
           <div class="btn-row">
-            <button type="button" class="pill active" data-cardfilter="all" id="cf-all">Все (20)</button>
-            <button type="button" class="pill" data-cardfilter="todo" id="cf-todo">На повторение</button>
+            <button type="button" class="pill active" id="cf-all">Все (33)</button>
+            <button type="button" class="pill" id="cf-todo">На повторение</button>
           </div>
         </header>
 
@@ -172,7 +286,9 @@
     </main>
   </div>
 
-  <script src="data/roadmap.js"></script>
+  <script src="vendor/sql-wasm.js"></script>
+  <script src="data/sql_seed.js"></script>
+  <script src="data/plan42.js"></script>
   <script src="data/lessons.js"></script>
   <script src="data/tasks.js"></script>
   <script src="data/interview.js"></script>

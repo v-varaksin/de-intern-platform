@@ -1,58 +1,56 @@
 window.LESSONS_DATA = [
-  // MODULE 1: SQL BASE
+  // ============ МОДУЛЬ 1. SQL БАЗА ============
   {
     id: "sql-1",
-    module: "Модуль 1. SQL База",
-    title: "Порядок выполнения SQL-запроса и фильтрация WHERE",
+    competency: "SQL Core",
+    module: "1. SQL База",
+    title: "Порядок выполнения SQL-запроса и WHERE",
     duration: "15 мин",
-    summary: "Почему алиас из SELECT нельзя использовать в WHERE и как база реально читает твой запрос.",
+    summary: "Как СУБД реально читает запрос и почему алиасы из SELECT не работают в WHERE.",
     body: [
       {
-        heading: "Как база читает запрос на самом деле",
-        text: "Мы пишем SELECT в самом начале, но база данных выполняет его почти в самом конце. Реальный порядок выполнения: FROM -> JOIN -> WHERE -> GROUP BY -> HAVING -> SELECT -> DISTINCT -> ORDER BY -> LIMIT."
+        heading: "Реальный порядок выполнения",
+        text: "Пишем мы SELECT первым, но база выполняет его почти последним. Порядок шагов: FROM -> JOIN -> WHERE -> GROUP BY -> HAVING -> SELECT -> DISTINCT -> ORDER BY -> LIMIT."
       },
       {
-        heading: "Что из этого следует на практике",
-        text: "Из-за этого порядка в WHERE нельзя сослаться на псевдоним (alias), который ты придумал в SELECT. А вот в ORDER BY уже можно, потому что ORDER BY выполняется после SELECT."
+        heading: "Практическое следствие",
+        text: "В WHERE нельзя сослаться на псевдоним (AS net_price), заданный в SELECT: на этапе WHERE база про него ещё не знает. А вот в ORDER BY уже можно."
       }
     ],
-    code: `-- ОШИБКА: база ещё не знает про alias "net_price" на шаге WHERE
-SELECT id, price * 0.9 AS net_price
+    code: `-- Ошибка: алиас net_price ещё не существует на этапе WHERE
+SELECT order_id, amount * 0.9 AS net_price
 FROM orders
-WHERE net_price > 1000;
+WHERE net_price > 5000;
 
--- ПРАВИЛЬНО:
-SELECT id, price * 0.9 AS net_price
+-- Правильно:
+SELECT order_id, amount * 0.9 AS net_price
 FROM orders
-WHERE price * 0.9 > 1000
+WHERE amount * 0.9 > 5000
 ORDER BY net_price DESC
-LIMIT 20;`,
-    trap: "На собеседованиях часто спрашивают: «Назови порядок выполнения операторов в SQL». Если путаешь WHERE и HAVING или не знаешь, почему алиас не работает в WHERE, это сразу минус.",
+LIMIT 10;`,
+    trap: "Вопрос почти на каждом первом собеседовании: назови порядок выполнения SQL-операторов. Запомни цепочку от FROM до LIMIT наизусть.",
     check: {
-      question: "В каком из этих блоков МОЖНО использовать псевдоним (AS total), объявленный в SELECT?",
-      options: ["В WHERE", "В GROUP BY (в стандартном SQL)", "В ORDER BY", "В ON внутри JOIN"],
+      question: "В каком блоке стандарта SQL можно использовать псевдоним (AS revenue), объявленный в SELECT?",
+      options: ["В WHERE", "В ON внутри JOIN", "В ORDER BY", "В FROM"],
       correct: 2,
-      explain: "ORDER BY выполняется после SELECT, поэтому псевдонимы из SELECT там уже видны."
+      explain: "ORDER BY выполняется после SELECT, поэтому псевдонимы там уже доступны."
     }
   },
   {
     id: "sql-2",
-    module: "Модуль 1. SQL База",
-    title: "GROUP BY, агрегатные функции и отличие WHERE от HAVING",
+    competency: "SQL Core",
+    module: "1. SQL База",
+    title: "GROUP BY, агрегаты и отличие WHERE от HAVING",
     duration: "20 мин",
-    summary: "Схлопывание строк, подсчёт уникальных значений и фильтрация групп.",
+    summary: "Схлопывание строк, подсчёт уникальных покупателей и фильтрация групп.",
     body: [
       {
-        heading: "Как работает GROUP BY",
-        text: "GROUP BY собирает строки с одинаковыми значениями в одну группу и применяет агрегатные функции: COUNT, SUM, AVG, MIN, MAX. Все колонки в SELECT, которые не обёрнуты в агрегатную функцию, обязаны быть перечислены в GROUP BY."
-      },
-      {
         heading: "WHERE против HAVING",
-        text: "WHERE отсекает отдельные сырые строки ДО группировки. HAVING отсекает уже готовые группы ПОСЛЕ группировки. Например, сначала WHERE оставляет только оплаченные заказы, а потом HAVING оставляет только города с выручкой выше 100 000."
+        text: "WHERE отсекает отдельные строки ДО группировки. HAVING отсекает готовые группы ПОСЛЕ GROUP BY. Условия по обычным столбцам (status = 'paid') всегда ставь в WHERE, чтобы не группировать миллионы лишних строк."
       },
       {
-        heading: "COUNT(*) vs COUNT(col) vs COUNT(DISTINCT col)",
-        text: "COUNT(*) считает все строки, включая NULL. COUNT(col) считает только непустые значения в колонке. COUNT(DISTINCT col) считает только уникальные непустые значения."
+        heading: "Три варианта COUNT",
+        text: "COUNT(*) считает все строки, включая NULL. COUNT(col) считает только не-NULL значения. COUNT(DISTINCT col) считает только уникальные не-NULL значения."
       }
     ],
     code: `SELECT
@@ -63,569 +61,779 @@ LIMIT 20;`,
 FROM orders
 WHERE status = 'paid'
 GROUP BY city
-HAVING SUM(amount) > 100000
+HAVING SUM(amount) > 30000
 ORDER BY revenue DESC;`,
-    trap: "Частая ошибка джунов: запихнуть условие по обычной колонке (status = 'paid') в HAVING вместо WHERE. База сначала сгруппирует миллионы лишних строк, и только потом их выбросит.",
+    trap: "Любая колонка в SELECT вне агрегатной функции обязана быть указана в GROUP BY. В PostgreSQL запрос без этого сразу упадёт с ошибкой.",
     check: {
-      question: "Какой оператор нужен, чтобы оставить только клиентов, сделавших больше 3 заказов?",
-      options: ["WHERE COUNT(*) > 3", "HAVING COUNT(*) > 3", "GROUP BY COUNT(*) > 3", "FILTER COUNT(*) > 3"],
+      question: "Как оставить только города, в которых было больше 3 оплаченных заказов?",
+      options: ["WHERE status = 'paid' AND COUNT(*) > 3", "WHERE status = 'paid' ... GROUP BY city HAVING COUNT(*) > 3", "HAVING status = 'paid' AND COUNT(*) > 3", "GROUP BY city WHERE COUNT(*) > 3"],
       correct: 1,
-      explain: "Агрегатные функции (COUNT, SUM, AVG) фильтруются только через HAVING после GROUP BY."
+      explain: "Обычное поле фильтруем в WHERE до группировки, агрегат COUNT(*) фильтруем в HAVING после группировки."
     }
   },
   {
     id: "sql-3",
-    module: "Модуль 1. SQL База",
-    title: "INNER JOIN, LEFT JOIN и главная ловушка с NULL",
-    duration: "20 мин",
-    summary: "Объединение таблиц без потери данных и без случайного размножения строк.",
+    competency: "SQL Core",
+    module: "1. SQL База",
+    title: "JOIN, ловушка NULL и размножение строк (Ozon/Т-Банк)",
+    duration: "25 мин",
+    summary: "Почему LEFT JOIN превращается в INNER JOIN и как дубли в ключах взрывают число строк.",
     body: [
       {
-        heading: "Виды JOIN, которые нужны в 95% задач",
-        text: "INNER JOIN оставляет только те строки, у которых нашлась пара в обеих таблицах. LEFT JOIN оставляет ВСЕ строки из левой таблицы, а если пары справа нет, подставляет NULL."
+        heading: "Ловушка LEFT JOIN + WHERE",
+        text: "Если после LEFT JOIN написать в WHERE условие на правую таблицу (WHERE o.status = 'paid'), строки без пары (где справа NULL) отбросятся, и LEFT JOIN станет INNER JOIN. Переноси фильтр правой таблицы в ON через AND."
       },
       {
-        heading: "Главная ловушка LEFT JOIN + WHERE",
-        text: "Если после LEFT JOIN написать в WHERE условие на правую таблицу (например, WHERE o.status = 'paid'), то все строки с NULL справа отбросятся. Твой LEFT JOIN незаметно превратится в INNER JOIN. Чтобы сохранить пользователей без заказов, условие на правую таблицу переносят в ON."
+        heading: "Логическая задача с дублями ключей (Ozon / Т-Банк)",
+        text: "Даны таблица A (4, 5, 6) и таблица B (4, 4, 5, 5, 7). При INNER JOIN четвёрка соединится с двумя четвёрками (2 строки), пятёрка с двумя пятёрками (2 строки) = 4 строки. При LEFT JOIN добавится ещё строка (6, NULL) = 5 строк. При CROSS JOIN получится 3 * 5 = 15 строк. В реальных ETL дубли в джойне незаметно удваивают выручку!"
       },
       {
-        heading: "Поиск «тех, у кого нет заказов» (Anti-join)",
-        text: "Делаешь LEFT JOIN и в WHERE пишешь o.id IS NULL. Это один из самых популярных паттернов на тестах."
+        heading: "Anti-join (пользователи без заказов)",
+        text: "LEFT JOIN orders o ON u.id = o.user_id WHERE o.order_id IS NULL. Безопаснее, чем NOT IN, потому что NOT IN ломается, если в подзапросе попадётся хотя бы один NULL."
       }
     ],
-    code: `-- Все пользователи и число их оплаченных заказов (у кого нет -> 0)
-SELECT
-    u.id,
-    COUNT(o.id) AS paid_orders
+    code: `-- Все пользователи и их оплаченные заказы (у кого нет -> 0)
+SELECT u.id, COUNT(o.order_id) AS paid_orders
 FROM users u
 LEFT JOIN orders o
     ON u.id = o.user_id
    AND o.status = 'paid'
-GROUP BY u.id;
-
--- Пользователи, которые вообще ни разу не делали заказов
-SELECT u.id
-FROM users u
-LEFT JOIN orders o ON u.id = o.user_id
-WHERE o.id IS NULL;`,
-    trap: "Обрати внимание: в первом запросе написано COUNT(o.id), а не COUNT(*). Если написать COUNT(*), то для пользователя без заказов строка с NULL всё равно посчитается как 1, а не 0.",
+GROUP BY u.id;`,
+    trap: "Если написать COUNT(*) вместо COUNT(o.order_id), для пользователя без заказов строка с NULL всё равно посчитается как 1.",
     check: {
-      question: "Что вернёт COUNT(*) для пользователя без заказов после LEFT JOIN?",
-      options: ["0", "NULL", "1", "Ошибку"],
+      question: "Таблица A: (4, 5, 6). Таблица B: (4, 4, 5, 5, 7). Сколько строк вернёт LEFT JOIN по id?",
+      options: ["3", "4", "5", "6"],
       correct: 2,
-      explain: "LEFT JOIN оставляет 1 строку с NULL в полях правой таблицы. COUNT(*) посчитает эту строку как 1. Нужно использовать COUNT(o.id)."
+      explain: "4 даёт 2 строки, 5 даёт 2 строки, 6 не находит пары и даёт 1 строку с NULL. Итого 2 + 2 + 1 = 5."
     }
   },
   {
     id: "sql-4",
-    module: "Модуль 1. SQL База",
-    title: "Подзапросы и CTE (WITH): как писать читаемый SQL",
+    competency: "SQL Core",
+    module: "1. SQL База",
+    title: "CTE (WITH), подзапросы и CASE WHEN",
     duration: "15 мин",
-    summary: "Разбиваем сложную задачу на простые понятные шаги через WITH.",
+    summary: "Как раскладывать сложные расчёты на читаемые шаги.",
     body: [
       {
         heading: "Зачем нужны CTE",
-        text: "CTE (Common Table Expression) через конструкцию WITH позволяет вынести промежуточный расчёт в именованную временную таблицу. Вместо трёхэтажного нечитаемого подзапроса внутри FROM ты пишешь линейную цепочку шагов сверху вниз."
+        text: "WITH позволяет разбить расчёт на последовательные шаги (сначала сумма по клиентам, потом среднее по VIP-клиентам). Несколько CTE в одном запросе объявляются через запятую без повторного слова WITH."
       },
       {
-        heading: "Как это проверяют на собесах",
-        text: "В реальной работе и на техсобесах читаемость кода оценивают почти так же строго, как правильность. Если задачу можно разбить на 2 шага (например, сначала посчитать сумму по пользователям, потом найти средний чек по сегментам), используй WITH."
+        heading: "CASE WHEN для сегментации и условных агрегатов",
+        text: "CASE WHEN позволяет делить клиентов на корзины чека и считать условные суммы прямо внутри одного прохода: SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END)."
       }
     ],
     code: `WITH user_totals AS (
-    SELECT
-        user_id,
-        SUM(amount) AS total_spent
+    SELECT user_id, SUM(amount) AS total_spent
     FROM orders
     WHERE status = 'paid'
     GROUP BY user_id
 )
 SELECT
-    COUNT(*) AS vip_users,
-    AVG(total_spent) AS avg_vip_spent
+    COUNT(*) AS vip_cnt,
+    ROUND(AVG(total_spent), 2) AS avg_vip
 FROM user_totals
-WHERE total_spent >= 50000;`,
-    trap: "Не забывай, что в PostgreSQL можно объявлять несколько CTE подряд через запятую (WITH step1 AS (...), step2 AS (...)), причём step2 может ссылаться на step1.",
+WHERE total_spent >= 30000;`,
+    trap: "В PostgreSQL при делении двух целых чисел 5 / 2 вернёт 2 (отбросит дробную часть). Всегда умножай на 1.0 или 100.0 и защищай знаменатель через NULLIF(x, 0).",
     check: {
-      question: "Как объявляют вторую CTE сразу после первой в одном запросе?",
-      options: ["Пишут второе слово WITH", "Через точку с запятой", "Через запятую без повторного WITH", "В SQL нельзя делать две CTE"],
-      correct: 2,
-      explain: "Правильный синтаксис: WITH cte1 AS (...), cte2 AS (...) SELECT ... FROM cte2."
+      question: "Что вернёт выражение 5 / 2 в PostgreSQL и SQLite?",
+      options: ["2.5", "2", "3", "Ошибку"],
+      correct: 1,
+      explain: "Деление целого на целое даёт целочисленный результат 2. Пиши 5 * 1.0 / 2."
     }
   },
 
-  // MODULE 2: SQL INTERN LEVEL
+  // ============ МОДУЛЬ 2. SQL ОКОННЫЕ И ОПТИМИЗАЦИЯ ============
   {
     id: "sql-5",
-    module: "Модуль 2. SQL Уровень стажировки",
-    title: "Оконные функции: ROW_NUMBER, RANK, DENSE_RANK",
+    competency: "SQL Window",
+    module: "2. SQL Оконные и Оптимизация",
+    title: "ROW_NUMBER, RANK и DENSE_RANK",
     duration: "25 мин",
-    summary: "Главная тема всех тестов Т-Банка, Яндекса, Ozon и Авито. Нумерация и топы внутри групп.",
+    summary: "Задача №1 всех отборов Яндекса, Т-Банка, Ozon и Авито.",
     body: [
       {
-        heading: "Чем оконная функция отличается от GROUP BY",
-        text: "GROUP BY схлопывает 100 строк в 5 групп. Оконная функция (OVER) считает значение по группе (PARTITION BY), но СОХРАНЯЕТ все исходные строки таблицы. Это позволяет одновременно видеть и детали конкретного заказа, и его номер по счёту у клиента."
+        heading: "Главное отличие от GROUP BY",
+        text: "Оконная функция считает результат внутри группы (PARTITION BY), но не схлопывает строки. Ты видишь сразу и детали заказа, и его порядковый номер у пользователя."
       },
       {
-        heading: "Разница трёх функций ранжирования",
-        text: "Допустим, у нас зарплаты: 100, 100, 80. ROW_NUMBER() даст 1, 2, 3 (строго уникальные номера). RANK() даст 1, 1, 3 (пропускает двойку после ничьей). DENSE_RANK() даст 1, 1, 2 (без пропусков)."
+        heading: "Сравнение на значениях 240k, 240k, 190k",
+        text: "ROW_NUMBER() выдаст 1, 2, 3 (уникально для каждой строки). RANK() выдаст 1, 1, 3 (пропустит двойку). DENSE_RANK() выдаст 1, 1, 2 (без пропусков, идеально для «топ-2 уникальных зарплат»)."
       },
       {
-        heading: "Классическая задача: топ-N в каждой категории",
-        text: "Оконную функцию нельзя фильтровать напрямую в WHERE (она считается на шаге SELECT). Поэтому её всегда оборачивают в CTE, а снаружи ставят WHERE rn <= 3."
+        heading: "Фильтрация по результату окна",
+        text: "В WHERE нельзя писать WHERE ROW_NUMBER() OVER (...) = 2. Оборачивай окно в CTE и фильтруй снаружи."
       }
     ],
-    code: `WITH ranked_orders AS (
+    code: `-- Вторая по счёту покупка каждого клиента (классика Яндекса и Т-Банка)
+WITH ranked AS (
     SELECT
-        user_id,
-        order_id,
-        amount,
-        created_at,
+        user_id, order_id, amount, created_at,
         ROW_NUMBER() OVER (
             PARTITION BY user_id
-            ORDER BY created_at DESC
+            ORDER BY created_at, order_id
         ) AS rn
     FROM orders
+    WHERE status = 'paid'
 )
 SELECT user_id, order_id, amount, created_at
-FROM ranked_orders
-WHERE rn = 1; -- последний заказ каждого клиента`,
-    trap: "Вопрос с 90% собеседований: «Чем отличается RANK от DENSE_RANK?» Выучи пример 1, 1, 3 против 1, 1, 2 наизусть.",
+FROM ranked
+WHERE rn = 2;`,
+    trap: "Если у одного пользователя два заказа в один и тот же день (created_at совпадает), ROW_NUMBER без второго поля сортировки (order_id) станет недетерминированным.",
     check: {
-      question: "Есть значения 500, 500, 400. Какие ранги присвоит DENSE_RANK() по убыванию?",
-      options: ["1, 2, 3", "1, 1, 3", "1, 1, 2", "1, 2, 2"],
+      question: "Нужно вывести сотрудников с топ-2 уникальными зарплатами в отделе, сохранив всех с равными окладами. Какую функцию выбрать?",
+      options: ["ROW_NUMBER()", "RANK()", "DENSE_RANK()", "NTILE(2)"],
       correct: 2,
-      explain: "DENSE_RANK не делает пропусков после одинаковых значений: 1, 1, 2."
+      explain: "Только DENSE_RANK присвоит 1, 1, 2 и не пропустит второй уникальный уровень зарплаты."
     }
   },
   {
     id: "sql-6",
-    module: "Модуль 2. SQL Уровень стажировки",
-    title: "Смещения LAG и LEAD: сравнение с прошлым периодом",
+    competency: "SQL Window",
+    module: "2. SQL Оконные и Оптимизация",
+    title: "Смещения LAG и LEAD: динамика и интервалы",
     duration: "20 мин",
-    summary: "Считаем рост выручки месяц к месяцу (MoM) и интервал между покупками клиента.",
+    summary: "Сравнение с прошлым днём/месяцем и время между соседними покупками.",
     body: [
       {
         heading: "Как работают LAG и LEAD",
-        text: "LAG(col, 1) заглядывает на 1 строку назад внутри окна (предыдущее значение). LEAD(col, 1) заглядывает на 1 строку вперёд (следующее значение). Третьим аргументом можно передать значение по умолчанию вместо NULL."
+        text: "LAG(col, 1) берёт значение предыдущей строки в отсортированном окне. LEAD(col, 1) берёт значение следующей строки. Для первой строки LAG вернёт NULL (или 3-й аргумент по умолчанию)."
       },
       {
-        heading: "Где это применяют",
-        text: "Две самые частые бизнес-задачи: посчитать, на сколько процентов выросла выручка по сравнению с прошлым месяцем, и найти количество дней между текущей и предыдущей покупкой клиента."
-      }
-    ],
-    code: `WITH monthly AS (
-    SELECT
-        DATE_TRUNC('month', created_at) AS month,
-        SUM(amount) AS revenue
-    FROM orders
-    WHERE status = 'paid'
-    GROUP BY 1
-)
-SELECT
-    month,
-    revenue,
-    LAG(revenue) OVER (ORDER BY month) AS prev_revenue,
-    ROUND(
-        (revenue - LAG(revenue) OVER (ORDER BY month)) * 100.0
-        / NULLIF(LAG(revenue) OVER (ORDER BY month), 0),
-        2
-    ) AS growth_pct
-FROM monthly;`,
-    trap: "Всегда используй NULLIF(denominator, 0) при делении в SQL, иначе при нулевой выручке за прошлый месяц запрос упадёт с ошибкой деления на ноль. Плюс в PostgreSQL деление целого на целое (5 / 2) даёт 2, поэтому умножай на 100.0.",
-    check: {
-      question: "Какая функция позволяет взять дату ПРЕДЫДУЩЕГО заказа того же пользователя?",
-      options: ["LEAD(created_at) OVER (PARTITION BY user_id ORDER BY created_at)", "LAG(created_at) OVER (PARTITION BY user_id ORDER BY created_at)", "FIRST_VALUE(created_at)", "PREV(created_at)"],
-      correct: 1,
-      explain: "LAG обращается к предыдущей строке в отсортированном окне."
-    }
-  },
-  {
-    id: "sql-7",
-    module: "Модуль 2. SQL Уровень стажировки",
-    title: "Накопительный итог (Running Total) и скользящее среднее",
-    duration: "20 мин",
-    summary: "SUM() OVER с ORDER BY, доля от общего и рамки окна ROWS BETWEEN.",
-    body: [
-      {
-        heading: "Накопительная сумма",
-        text: "Если написать SUM(amount) OVER (ORDER BY dt), база посчитает сумму с начала таблицы до текущей даты (нарастающий итог). Если убрать ORDER BY и оставить SUM(amount) OVER (), получишь общую сумму по всей таблице в каждой строке (удобно считать долю в процентах)."
-      },
-      {
-        heading: "Скользящее среднее за 7 дней",
-        text: "Для сглаживания графиков используют рамку окна: ROWS BETWEEN 6 PRECEDING AND CURRENT ROW (текущая строка и 6 предыдущих)."
+        heading: "Где применяют на собесах",
+        text: "1) Рост выручки день ко дню / месяц к месяцу (MoM). 2) Поиск дней, когда выручка росла 2–3 дня подряд. 3) Подсчёт дней между текущей и прошлой покупкой клиента."
       }
     ],
     code: `SELECT
     dt,
-    daily_revenue,
-    SUM(daily_revenue) OVER (ORDER BY dt) AS cumulative_revenue,
-    ROUND(
-        AVG(daily_revenue) OVER (
-            ORDER BY dt
-            ROWS BETWEEN 6 PRECEDING AND CURRENT ROW
-        ), 2
-    ) AS moving_avg_7d,
-    ROUND(
-        daily_revenue * 100.0 / SUM(daily_revenue) OVER (), 2
-    ) AS share_of_total_pct
-FROM daily_sales;`,
-    trap: "Если в колонке dt есть дубликаты дат, то RANGE BETWEEN (который стоит по умолчанию) сложит все одинаковые даты вместе, а ROWS BETWEEN возьмёт строго физическое число строк.",
+    revenue,
+    LAG(revenue) OVER (ORDER BY dt) AS prev_rev,
+    revenue - LAG(revenue) OVER (ORDER BY dt) AS diff
+FROM daily_sales
+ORDER BY dt;`,
+    trap: "Не забывай PARTITION BY user_id, когда ищешь предыдущую покупку конкретного клиента. Без PARTITION BY функция LAG возьмёт покупку чужого пользователя.",
     check: {
-      question: "Что вернёт SUM(amount) OVER (PARTITION BY category) без ORDER BY внутри скобок?",
-      options: ["Накопительную сумму внутри категории", "Общую сумму всей категории в каждой строке этой категории", "Ошибку синтаксиса", "Только первую строку категории"],
+      question: "Что вернёт LAG(revenue, 1, 0) OVER (ORDER BY dt) для самой первой даты в таблице?",
+      options: ["NULL", "0", "Текущую выручку", "Ошибку"],
       correct: 1,
-      explain: "Без ORDER BY окно охватывает всю партицию целиком, возвращая итоговую сумму категории в каждой её строке."
+      explain: "Третий параметр LAG задаёт значение по умолчанию (0) вместо NULL."
+    }
+  },
+  {
+    id: "sql-7",
+    competency: "SQL Window",
+    module: "2. SQL Оконные и Оптимизация",
+    title: "Накопительный итог и рамка окна ROWS BETWEEN",
+    duration: "20 мин",
+    summary: "Running Total, доля от целого и скользящее среднее.",
+    body: [
+      {
+        heading: "Нарастающий итог и доля",
+        text: "SUM(revenue) OVER (ORDER BY dt) считает сумму от начала до текущей строки. SUM(revenue) OVER () без ORDER BY даёт итог всей таблицы в каждой строке (удобно считать долю %)."
+      },
+      {
+        heading: "Рамка окна ROWS BETWEEN",
+        text: "Скользящее среднее за 3 дня: AVG(revenue) OVER (ORDER BY dt ROWS BETWEEN 2 PRECEDING AND CURRENT ROW). Разница ROWS и RANGE: ROWS считает строго физические строки, а RANGE объединяет строки с одинаковым значением ключа сортировки."
+      }
+    ],
+    code: `SELECT
+    dt,
+    revenue,
+    SUM(revenue) OVER (ORDER BY dt) AS running_total,
+    ROUND(
+        AVG(revenue) OVER (
+            ORDER BY dt
+            ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+        ), 2
+    ) AS avg_3d
+FROM daily_sales;`,
+    trap: "Если не указать ROWS BETWEEN в скользящем окне, по умолчанию используется RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, что при дублях дат даёт неожиданные скачки.",
+    check: {
+      question: "Какая рамка окна задаёт скользящее среднее за 7 последних строк (включая текущую)?",
+      options: ["ROWS BETWEEN 7 PRECEDING AND CURRENT ROW", "ROWS BETWEEN 6 PRECEDING AND CURRENT ROW", "ROWS BETWEEN CURRENT ROW AND 6 FOLLOWING", "ROWS BETWEEN 1 PRECEDING AND 7 FOLLOWING"],
+      correct: 1,
+      explain: "6 предыдущих строк + 1 текущая = ровно 7 строк."
     }
   },
   {
     id: "sql-8",
-    module: "Модуль 2. SQL Уровень стажировки",
-    title: "Индексы, ключи и чтение плана запроса EXPLAIN",
-    duration: "20 мин",
-    summary: "Почему один запрос работает 15 секунд, а другой 20 миллисекунд.",
+    competency: "SQL Window",
+    module: "2. SQL Оконные и Оптимизация",
+    title: "Индексы B-Tree, партиционирование и EXPLAIN",
+    duration: "25 мин",
+    summary: "Оптимизация запросов и виды JOIN под капотом (Hash, Merge, Nested Loop).",
     body: [
       {
-        heading: "Что такое индекс (B-Tree)",
-        text: "Без индекса база делает Seq Scan (читает все 10 млн строк с диска подряд). Индекс это отсортированная структура (обычно B-Tree), как алфавитный указатель в книге. Он позволяет найти нужные строки за логарифмическое время (Index Scan)."
+        heading: "Индексы и цена записи",
+        text: "B-Tree индекс заменяет Seq Scan (чтение всей таблицы) на Index Scan. Минус: каждый индекс замедляет INSERT/UPDATE/DELETE и занимает место. Обёртка колонки в функцию (WHERE YEAR(dt) = 2026) ломает обычный индекс, пиши диапазон >= и <."
       },
       {
-        heading: "Цена индекса",
-        text: "Нельзя вешать индексы на все колонки подряд. Каждый индекс занимает место на диске и замедляет INSERT/UPDATE/DELETE, потому что при записи базе приходится обновлять и таблицу, и все её индексы."
+        heading: "Партиционирование таблиц в DWH",
+        text: "Физическое разбиение большой таблицы на куски (чаще Range по дате, реже List по региону или Hash). Даёт два огромных плюса: Partition Pruning (запрос за декабрь читает только партицию декабря) и мгновенное удаление старых данных через DROP PARTITION вместо тяжёлого DELETE."
       },
       {
-        heading: "Что ломает индекс",
-        text: "Если обернуть индексированную колонку в функцию (например, WHERE DATE_TRUNC('year', created_at) = '2026-01-01'), обычный индекс перестанет работать. Пиши через диапазон: WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01'."
+        heading: "Три алгоритма JOIN под капотом",
+        text: "Nested Loop (быстро для маленьких таблиц или с индексом), Hash Join (строит хеш-таблицу меньшей таблицы в памяти, стандарт для больших несортированных таблиц), Merge Join (быстро, если обе таблицы уже отсортированы по ключу)."
       }
     ],
-    code: `-- Создаём индекс по дате
-CREATE INDEX idx_orders_created_at ON orders(created_at);
+    code: `CREATE INDEX idx_orders_created_at ON orders(created_at);
 
--- Проверяем реальный план выполнения запроса
 EXPLAIN ANALYZE
 SELECT *
 FROM orders
-WHERE created_at >= '2026-12-01'
-  AND created_at < '2027-01-01';`,
-    trap: "На собесах на Data Engineer почти всегда спрашивают: «Почему нельзя повесить индексы на все столбцы таблицы?» Ответ: замедляется запись (INSERT/UPDATE) и растёт расход диска/памяти.",
+WHERE created_at >= '2026-11-01'
+  AND created_at < '2026-12-01';`,
+    trap: "На собесах в Т-Банк и Ozon часто спрашивают: «Чем партиционирование отличается от индекса?» Индекс это дерево указателей внутри таблицы, а партиционирование физически режет таблицу на отдельные файлы-партиции.",
     check: {
-      question: "Какой способ фильтрации по 2026 году ПОЗВОЛИТ базе использовать индекс по created_at?",
-      options: ["WHERE EXTRACT(YEAR FROM created_at) = 2026", "WHERE TO_CHAR(created_at, 'YYYY') = '2026'", "WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01'", "Индекс работает одинаково во всех вариантах"],
-      correct: 2,
-      explain: "Применение функции к колонке в WHERE мешает использовать обычный B-Tree индекс. Диапазон >= и < использует индекс напрямую."
+      question: "Какой способ удаления данных за 2023 год из партиционированной по месяцам таблицы работает мгновенно и без фрагментации?",
+      options: ["DELETE FROM orders WHERE created_at < '2024-01-01'", "DROP TABLE партиции за 2023 год (DROP PARTITION)", "UPDATE orders SET amount = NULL", "VACUUM FULL"],
+      correct: 1,
+      explain: "Удаление целой партиции просто убирает файл с диска за миллисекунды, не создавая мёртвых строк (dead tuples)."
     }
   },
 
-  // MODULE 3: PYTHON FOR DATA
+  // ============ МОДУЛЬ 3. PYTHON, API, PANDAS, PARQUET ============
   {
     id: "py-1",
-    module: "Модуль 3. Python для данных",
-    title: "Структуры данных: list, dict, set и сложность O(1) vs O(n)",
-    duration: "15 мин",
-    summary: "Как не написать скрипт, который будет работать 4 часа вместо 2 секунд.",
+    competency: "Python",
+    module: "3. Python для данных",
+    title: "Структуры данных, сложность O(1) vs O(n) и Counter",
+    duration: "20 мин",
+    summary: "База алгоритмического и прикладного Python на лайв-кодинге Яндекса и Авито.",
     body: [
       {
-        heading: "Главное правило производительности в Python",
-        text: "Список (list) и кортеж (tuple) хороши для хранения порядка, но поиск элемента x in my_list идёт перебором от начала до конца за O(n). Множество (set) и словарь (dict) устроены как хеш-таблицы: поиск ключа занимает O(1), мгновенно, даже если там миллион элементов."
+        heading: "Хеш-таблицы против списков",
+        text: "Поиск x in list идёт за O(n). Поиск x in set или x in dict идёт за O(1). Если нужно фильтровать 500 000 заказов по списку из 20 000 чёрных ID, сначала переведи чёрный список в set."
       },
       {
-        heading: "Безопасное чтение словарей",
-        text: "При разборе JSON от API ключи часто пропадают. Вместо d['key'] (который роняет скрипт ошибкой KeyError) используй d.get('key', default_value)."
+        heading: "collections.Counter и сортировка по lambda",
+        text: "На собесах в Яндексе и Авито часто просят без pandas посчитать топ-10 частых слов в логе без стоп-слов. Используй Counter(words).most_common(10) или sorted(d.items(), key=lambda x: (-x[1], x[0]))."
       }
     ],
-    code: `# Быстрая проверка вхождения
-banned_ids = {101, 205, 999} # set -> O(1)
-active_orders = [o for o in orders if o["user_id"] not in banned_ids]
+    code: `from collections import Counter
 
-# Безопасное чтение вложенного JSON
-discount = order.get("promo", {}).get("discount_pct", 0)`,
-    trap: "Если положить цикл поиска внутри другого цикла по спискам на 100 тысяч строк, получится 10 миллиардов операций O(n*m) и скрипт зависнет. Переведи один из списков в set или dict до цикла.",
+stop_words = {"the", "and", "or", "a"}
+words = [w.lower() for w in text.split() if w.lower() not in stop_words]
+top_5 = Counter(words).most_common(5)`,
+    trap: "Ключом словаря (dict) и элементом множества (set) может быть только неизменяемый (hashable) тип: int, str, tuple. Список (list) положить ключом нельзя.",
     check: {
-      question: "Какая сложность поиска элемента `x in collection` для множества `set` в среднем?",
-      options: ["O(n)", "O(log n)", "O(1)", "O(n^2)"],
+      question: "Какой из этих объектов МОЖНО использовать как ключ в словаре Python?",
+      options: ["[1, 2]", "{'a': 1}", "(1, 2)", "{1, 2}"],
       correct: 2,
-      explain: "set реализован на основе хеш-таблицы, поэтому проверка вхождения в среднем выполняется за константное время O(1)."
+      explain: "Кортеж (tuple) неизменяем и хешируем, поэтому может быть ключом словаря."
     }
   },
   {
     id: "py-2",
-    module: "Модуль 3. Python для данных",
-    title: "Работа с REST API, requests, JSON и обработка ошибок",
+    competency: "Python",
+    module: "3. Python для данных",
+    title: "REST API, requests, timeout, retry и секреты (.env)",
     duration: "20 мин",
-    summary: "Как Data Engineer забирает данные из внешних сервисов и не роняет пайплайн.",
+    summary: "Надёжная выгрузка данных из внешних API в продакшен-скриптах.",
     body: [
       {
-        heading: "Базовый цикл работы с API",
-        text: "Библиотека requests отправляет HTTP-запрос (обычно GET с параметрами params и заголовками headers). Обязательно передавай timeout (иначе скрипт может зависнуть навечно) и вызывай response.raise_for_status(), чтобы отловить коды 4xx/5xx."
+        heading: "Чек-лист надёжного API-загрузчика",
+        text: "1) Всегда указывай timeout=15 в requests.get. 2) Вызывай resp.raise_for_status(). 3) При временных кодах 429/5xx делай повтор (retry с паузой), а не падай молча. 4) Токены и пароли читай только из os.getenv(), никогда не пиши их в код."
       },
       {
-        heading: "Секреты и токены",
-        text: "Никогда не храни API-ключи и пароли от базы прямо в коде (тем более перед пушем на GitHub). Храни их в файле .env (добавленном в .gitignore) и читай через os.getenv('API_KEY')."
+        heading: "Логирование вместо print()",
+        text: "В настоящем ETL-скрипте используют стандартный модуль logging (уровни INFO, WARNING, ERROR с временной меткой), чтобы в логах Docker или Airflow было видно, на какой минуте и строке всё упало."
       }
     ],
-    code: `import os
+    code: `import logging
+import os
 import requests
 
-API_URL = "https://api.example.com/v1/orders"
-TOKEN = os.getenv("API_TOKEN")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-def fetch_orders(date_str: str) -> list[dict]:
-    resp = requests.get(
-        API_URL,
-        headers={"Authorization": f"Bearer {TOKEN}"},
-        params={"date": date_str},
-        timeout=15,
-    )
+def fetch_data(url: str) -> list[dict]:
+    token = os.getenv("API_TOKEN")
+    resp = requests.get(url, headers={"Authorization": f"Bearer {token}"}, timeout=15)
     resp.raise_for_status()
-    return resp.json().get("items", [])`,
-    trap: "На ревью пет-проекта зашитый в код пароль от базы или API-токен это мгновенный красный флаг. Всегда используй переменные окружения (.env).",
+    items = resp.json().get("items", [])
+    logging.info("Loaded %d rows", len(items))
+    return items`,
+    trap: "Если при проверке пет-проекта интервьюер видит пароль от базы прямо в коде или десятки print() без logging, это сразу выдаёт новичка.",
     check: {
-      question: "Зачем в requests.get(..., timeout=15) обязательно указывать параметр timeout?",
-      options: ["Чтобы ускорить интернет", "Чтобы скрипт не завис бесконечно, если внешний сервер не отвечает", "Без него requests не вернёт JSON", "Чтобы обойти лимиты API"],
+      question: "Что произойдёт при ответе сервера 500 Internal Server Error, если НЕ вызвать resp.raise_for_status()?",
+      options: ["requests сам выбросит исключение", "Скрипт пойдёт дальше и упадёт непонятной ошибкой на resp.json()", "requests автоматически повторит запрос 3 раза", "Скрипт вернёт пустой список"],
       correct: 1,
-      explain: "По умолчанию в requests таймаут не ограничен. Если сервер зависнет, твой ETL-пайплайн будет висеть вечно."
+      explain: "requests не бросает исключение на коды 4xx/5xx без явного вызова raise_for_status()."
     }
   },
   {
     id: "py-3",
-    module: "Модуль 3. Python для данных",
-    title: "Pandas для аналитики и ETL: очистка, groupby, merge",
+    competency: "Python",
+    module: "3. Python для данных",
+    title: "Pandas: очистка, фильтрация, groupby и merge",
     duration: "25 мин",
-    summary: "Топ-10 операций в pandas, которые закрывают 90% задач на тестах и в работе.",
+    summary: "Основные операции табличной обработки и ловушки синтаксиса.",
     body: [
       {
-        heading: "Чтение и первичная очистка",
-        text: "pd.read_csv() / pd.read_excel() загружают файл в DataFrame. Первые команды осмотра: df.info(), df.head(), df.isna().sum(). Дубликаты убираются через df.drop_duplicates(subset=['order_id']), пропуски заполняются через df['amount'].fillna(0), даты приводятся через pd.to_datetime(df['created_at'])."
+        heading: "Базовый конвейер очистки",
+        text: "df.drop_duplicates(subset=['order_id']), df['amount'].fillna(0), pd.to_datetime(df['created_at']). Для быстрой проверки пропусков: df.isna().sum()."
       },
       {
-        heading: "Фильтрация, группировка и объединение",
-        text: "Фильтрация: df[(df['status'] == 'paid') & (df['amount'] > 0)]. Группировка: df.groupby('city', as_index=False).agg(revenue=('amount', 'sum'), orders=('id', 'count')). Объединение двух таблиц: pd.merge(orders, users, on='user_id', how='left')."
+        heading: "Группировка и слияние",
+        text: "Условия фильтрации объединяются через & и | со скобками вокруг каждого условия. Группировка: df.groupby('city', as_index=False).agg(rev=('amount', 'sum'), buyers=('user_id', 'nunique')). Объединение: pd.merge(orders, users, on='user_id', how='left')."
       }
     ],
     code: `import pandas as pd
 
 df = pd.read_csv("orders.csv")
-df["created_at"] = pd.to_datetime(df["created_at"])
 df = df.drop_duplicates(subset=["order_id"])
 df["amount"] = df["amount"].fillna(0)
 
-summary = (
-    df[df["status"] == "paid"]
+res = (
+    df[(df["status"] == "paid") & (df["amount"] > 0)]
     .groupby("city", as_index=False)
-    .agg(
-        revenue=("amount", "sum"),
-        unique_users=("user_id", "nunique"),
-    )
-    .sort_values("revenue", ascending=False)
+    .agg(revenue=("amount", "sum"), unique_buyers=("user_id", "nunique"))
 )`,
-    trap: "В pandas при объединении условий используют & и | (а не and / or), и каждое условие обязательно берут в круглые скобки: (df['a'] > 1) & (df['b'] < 5).",
+    trap: "Никогда не итерируйся по строкам DataFrame через for idx, row in df.iterrows() для вычислений на миллионе строк. Векторизованные операции (df['a'] * df['b']) работают в 50–100 раз быстрее.",
     check: {
-      question: "Какой метод pandas объединяет два DataFrame по ключу аналогично SQL LEFT JOIN?",
-      options: ["pd.concat(df1, df2)", "pd.merge(df1, df2, on='user_id', how='left')", "df1.groupby(df2)", "df1.append(df2)"],
+      question: "Как правильно отфильтровать строки в pandas, где status == 'paid' И amount > 1000?",
+      options: ["df[df['status'] == 'paid' and df['amount'] > 1000]", "df[(df['status'] == 'paid') & (df['amount'] > 1000)]", "df.where(status='paid', amount>1000)", "df[status == 'paid' && amount > 1000]"],
       correct: 1,
-      explain: "pd.merge(..., how='left') это прямой аналог LEFT JOIN в SQL."
+      explain: "В pandas используют побитовый оператор & и обязательно берут каждое условие в круглые скобки."
+    }
+  },
+  {
+    id: "py-4",
+    competency: "Python",
+    module: "3. Python для данных",
+    title: "Форматы хранения: CSV, JSON и Parquet + pytest",
+    duration: "15 мин",
+    summary: "Почему в Data Engineering почти везде перешли с CSV на Parquet.",
+    body: [
+      {
+        heading: "Строчный CSV/JSON против колонночного Parquet",
+        text: "CSV хранит данные текстом построчно: не хранит типы данных (даты и числа парсятся заново), занимает много места и при чтении 2 колонок из 50 заставляет читать весь файл целиком. Apache Parquet хранит данные ПО КОЛОНКАМ с сильным сжатием и метаданными типов: файл весит в 5–10 раз меньше, а чтение 2 колонок идёт в разы быстрее."
+      },
+      {
+        heading: "Базовые тесты pytest",
+        text: "Простая функция test_clean_amount() с assert проверяет логику трансформации на тестовом DataFrame. Наличие папки tests/ с 2–3 тестами в пет-проекте сразу выделяет тебя среди 95% джунов."
+      }
+    ],
+    code: `# Сохранение и чтение Parquet в pandas (нужен pyarrow)
+df.to_parquet("data/orders.parquet", index=False)
+df_part = pd.read_parquet("data/orders.parquet", columns=["order_id", "amount"])
+
+# Простой тест для pytest (tests/test_transform.py)
+def test_discount_default():
+    item = {"id": 1, "price": 1000}
+    assert item.get("discount", 0) == 0`,
+    trap: "Частый вопрос на собеседовании Data Engineer: «Почему в Data Lake хранят Parquet, а не CSV?» Главные два слова в ответе: колонночное хранение (читаем только нужные столбцы) + сжатие и сохранение схемы типов.",
+    check: {
+      question: "В чём главное преимущество формата Parquet перед CSV для аналитических задач?",
+      options: ["Его удобно открывать в Блокноте", "Колонночное хранение, сжатие и встроенная схема типов данных", "Он поддерживает только текст", "Он работает только в Windows"],
+      correct: 1,
+      explain: "Parquet читает только запрошенные столбцы, сохраняет типы данных и сильно сжимает объём."
     }
   },
 
-  // MODULE 4: DB, DWH, ETL
+  // ============ МОДУЛЬ 4. DWH, ETL, SCD2, AIRFLOW, CLICKHOUSE, DBT ============
   {
     id: "etl-1",
-    module: "Модуль 4. БД, DWH и ETL",
-    title: "Устройство БД: Primary Key, Foreign Key и нормализация",
-    duration: "15 мин",
-    summary: "Как проектировать таблицы, чтобы данные не расползались и не плодили дубли.",
+    competency: "DWH & ETL",
+    module: "4. DWH, ETL и Modern Data Stack",
+    title: "OLTP vs OLAP, ключи и схемы Звезда / Снежинка",
+    duration: "20 мин",
+    summary: "Базовое моделирование хранилищ данных: факты, измерения и типы БД.",
     body: [
       {
-        heading: "Ключи таблицы",
-        text: "PRIMARY KEY (первичный ключ) однозначно определяет каждую строку таблицы (уникальный и не NULL). FOREIGN KEY (внешний ключ) ссылается на PRIMARY KEY другой таблицы и гарантирует целостность: нельзя записать заказ с несуществующим user_id."
+        heading: "OLTP против OLAP",
+        text: "OLTP (PostgreSQL, MySQL) хранит данные построчно и заточена под тысячи коротких транзакций в секунду (создать заказ, обновить баланс). OLAP (ClickHouse, Greenplum) хранит данные поколоночно и заточена под быстрое чтение и агрегацию миллионов строк для отчётов."
       },
       {
-        heading: "OLTP против OLAP",
-        text: "OLTP (PostgreSQL в приложении) оптимизирована под тысячи быстрых мелких записей (создать заказ, списать деньги). OLAP (ClickHouse, Greenplum, аналитическое DWH) оптимизирована под быстрое чтение и агрегацию миллионов строк для отчётов."
+        heading: "Факты и Измерения: Звезда vs Снежинка",
+        text: "В центре DWH лежит таблица Фактов (fact_orders: числовые метрики и ключи). Вокруг неё таблицы Измерений (dim_users, dim_products, dim_dates: справочники с атрибутами). В «Звезде» (Star Schema) измерения денормализованы -> меньше JOIN, быстрее запросы. В «Снежинке» (Snowflake) измерения разбиты на подтаблицы -> меньше дублирования, но сложнее джойны."
       }
     ],
-    code: `CREATE TABLE users (
-    user_id BIGINT PRIMARY KEY,
-    email   TEXT NOT NULL UNIQUE,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE TABLE orders (
+    code: `CREATE TABLE fact_orders (
     order_id BIGINT PRIMARY KEY,
-    user_id  BIGINT NOT NULL REFERENCES users(user_id),
+    user_id  BIGINT NOT NULL REFERENCES dim_users(user_id),
     amount   NUMERIC(12, 2) NOT NULL CHECK (amount >= 0),
-    status   TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL
 );`,
-    trap: "Деньги в SQL никогда не хранят в типе FLOAT (из-за ошибок округления 0.1 + 0.2 = 0.30000000000000004). Для денег всегда используют NUMERIC(12, 2) или хранят в копейках как BIGINT.",
+    trap: "Деньги никогда не хранят в типе FLOAT из-за ошибок плавающей точки. Только NUMERIC(12, 2) или копейки в BIGINT.",
     check: {
-      question: "Какой тип данных правильно выбрать в PostgreSQL для хранения суммы заказа в рублях с копейками?",
-      options: ["FLOAT / DOUBLE PRECISION", "TEXT", "NUMERIC(12, 2)", "BOOLEAN"],
-      correct: 2,
-      explain: "NUMERIC (или DECIMAL) хранит точные десятичные числа без погрешностей плавающей точки."
+      question: "В чём отличие схемы «Звезда» (Star Schema) от «Снежинки» (Snowflake Schema)?",
+      options: ["В Звезде нет таблицы фактов", "В Звезде таблицы измерений денормализованы (меньше JOIN), а в Снежинке нормализованы", "Снежинка работает быстрее Звезды на чтение", "Разницы нет"],
+      correct: 1,
+      explain: "Звезда жертвует небольшим объёмом диска ради простоты и скорости аналитических JOIN."
     }
   },
   {
     id: "etl-2",
-    module: "Модуль 4. БД, DWH и ETL",
-    title: "Слои DWH (raw -> dds -> mart) и идемпотентность ETL",
-    duration: "25 мин",
-    summary: "Архитектура, о которой спрашивают на каждом собеседовании Data Engineer.",
+    competency: "DWH & ETL",
+    module: "4. DWH, ETL и Modern Data Stack",
+    title: "Слои DWH (raw -> dds -> mart) и идемпотентность",
+    duration: "20 мин",
+    summary: "Как строить пайплайны, которые не плодят дубли при перезапуске.",
     body: [
       {
-        heading: "Трёхслойная архитектура хранилища",
-        text: "1) RAW / Staging: сырые данные «как пришли» из API или CRM, без изменений. 2) DDS (Detailed Data Store): очищенные, типизированные, дедуплицированные таблицы со связями. 3) DM / Marts (Витрины): готовые агрегированные таблицы под конкретные отчёты и дашборды (например, выручка по дням и городам)."
+        heading: "Зачем нужны 3 слоя",
+        text: "1) raw / staging: сырые данные как пришли из источника. 2) dds: очищенные, типизированные, связанные таблицы без дублей. 3) mart (витрины): готовые агрегаты под BI-дашборды. Если бизнес поменял формулу маржи, витрину пересобирают из raw/dds, не дёргая заново внешний API."
       },
       {
-        heading: "Идемпотентность (главное слово в Data Engineering)",
-        text: "Если твой скрипт загрузки данных за 15 декабря упал на середине и ты запустил его ещё раз (или 5 раз подряд), итоговая таблица должна выглядеть абсолютно одинаково, без задвоенных строк. Это достигается двумя способами: 1) UPSERT (INSERT ... ON CONFLICT DO UPDATE) или 2) DELETE за эту дату + INSERT внутри одной транзакции."
+        heading: "Идемпотентность пайплайна",
+        text: "Если задачу за вчерашнюю дату перезапустить 5 раз подряд, результат в таблице должен быть ровно один, без дублей. Два основных приёма: UPSERT (INSERT ... ON CONFLICT DO UPDATE) или DELETE за эту дату + INSERT внутри одной транзакции."
       }
     ],
-    code: `-- Идемпотентная вставка (UPSERT) в PostgreSQL
-INSERT INTO dds_orders (order_id, user_id, amount, status, updated_at)
-VALUES (%s, %s, %s, %s, %s)
+    code: `INSERT INTO dds_orders (order_id, amount, status)
+VALUES (101, 2500, 'paid')
 ON CONFLICT (order_id) DO UPDATE SET
-    amount     = EXCLUDED.amount,
-    status     = EXCLUDED.status,
-    updated_at = EXCLUDED.updated_at;`,
-    trap: "Если на собеседовании спросят «Что случится, если твой DAG/скрипт перезапустят дважды за один день?», правильный ответ: «Ничего плохого, он идемпотентный: использует UPSERT или транзакционный DELETE+INSERT по дате партиции».",
+    amount = EXCLUDED.amount,
+    status = EXCLUDED.status;`,
+    trap: "Вопрос с 90% собеседований DE: «Твой пайплайн упал на середине загрузки за вчера и перезапустился. Что будет с таблицей?» Правильный ответ всегда про идемпотентность.",
     check: {
-      question: "Что означает слово «идемпотентность» применительно к ETL-скрипту?",
-      options: ["Скрипт работает только один раз в жизни", "Повторный запуск скрипта за тот же период даёт тот же результат без дублей", "Скрипт написан на Python без библиотек", "Данные сжимаются в два раза"],
+      question: "Как гарантировать отсутствие дублей при повторном запуске загрузки за один и тот же день?",
+      options: ["Просто делать INSERT INTO", "Использовать UPSERT (ON CONFLICT DO UPDATE) или транзакционный DELETE + INSERT за дату", "Добавить sleep(10)", "Убрать первичный ключ"],
       correct: 1,
-      explain: "Идемпотентность гарантирует безопасность перезапусков при сбоях сети или базы."
+      explain: "Идемпотентная загрузка (UPSERT или перезапись партиции за дату) полностью защищает от дублей."
+    }
+  },
+  {
+    id: "etl-3",
+    competency: "DWH & ETL",
+    module: "4. DWH, ETL и Modern Data Stack",
+    title: "Историчность данных: SCD Type 1 и SCD Type 2",
+    duration: "20 мин",
+    summary: "Любимый вопрос по DWH: как сохранить историю смены тарифа или города клиента.",
+    body: [
+      {
+        heading: "Зачем нужен SCD (Slowly Changing Dimensions)",
+        text: "Допустим, клиент жил в Новосибирске, сделал там 5 заказов, а потом переехал в Москву. Если просто перезаписать город (SCD Type 1), то все его прошлые заказы в отчётах неожиданно переедут в Москву."
+      },
+      {
+        heading: "Как работает SCD Type 2",
+        text: "При изменении атрибута старую строку НЕ удаляют, а «закрывают» (valid_to = вчера, is_active = false) и вставляют новую версию строки (valid_from = сегодня, valid_to = '9999-12-31', is_active = true). Теперь по дате заказа всегда можно узнать, в каком городе клиент жил именно в момент покупки."
+      }
+    ],
+    code: `-- Пример таблицы SCD Type 2
+CREATE TABLE dim_users_scd2 (
+    surrogate_key BIGINT PRIMARY KEY,
+    user_id       BIGINT NOT NULL,
+    city          TEXT NOT NULL,
+    valid_from    DATE NOT NULL,
+    valid_to      DATE NOT NULL,
+    is_active     BOOLEAN NOT NULL
+);
+-- Выбор актуального состояния на дату заказа:
+-- JOIN dim_users_scd2 u ON o.user_id = u.user_id
+--  AND o.created_at BETWEEN u.valid_from AND u.valid_to`,
+    trap: "В таблице SCD Type 2 обычный user_id уже НЕ может быть PRIMARY KEY (у одного клиента несколько версий строк). Нужен суррогатный ключ (surrogate_key) или составной ключ (user_id, valid_from).",
+    check: {
+      question: "Какой тип SCD сохраняет полную историю изменений через поля valid_from / valid_to?",
+      options: ["SCD Type 0", "SCD Type 1", "SCD Type 2", "SCD Type 3"],
+      correct: 2,
+      explain: "SCD Type 2 добавляет новую версию строки с интервалом действия, сохраняя всю историю."
+    }
+  },
+  {
+    id: "etl-4",
+    competency: "DWH & ETL",
+    module: "4. DWH, ETL и Modern Data Stack",
+    title: "Apache Airflow: DAG, операторы, XCom и backfill",
+    duration: "20 мин",
+    summary: "Что реально спрашивают у стажёра про главный оркестратор данных.",
+    body: [
+      {
+        heading: "Базовые сущности Airflow",
+        text: "DAG (Directed Acyclic Graph) описывает расписание и порядок выполнения задач без циклов. Task это один шаг (экземпляр оператора: PythonOperator, BashOperator, PostgresOperator). Зависимости задаются стрелками: extract_task >> transform_task >> load_task."
+      },
+      {
+        heading: "XCom и ловушка передачи данных",
+        text: "XCom позволяет передать маленькое значение между задачами (например, путь к файлу в S3 или количество загруженных строк). Передавать сами данные (DataFrame или тысячи строк) через XCom КАТЕГОРИЧЕСКИ НЕЛЬЗЯ, потому что XCom хранится в метабазе Airflow и положит её."
+      },
+      {
+        heading: "Catchup и Backfill",
+        text: "Если поставить start_date месяц назад и catchup=True, Airflow начнёт догонять и запускать DAG за каждый пропущенный день. Для ручной перезагрузки за прошлый диапазон дат используют Backfill."
+      }
+    ],
+    code: `from datetime import datetime
+from airflow import DAG
+from airflow.operators.python import PythonOperator
+
+with DAG(
+    dag_id="daily_orders_etl",
+    start_date=datetime(2026, 12, 1),
+    schedule="@daily",
+    catchup=False,
+) as dag:
+    extract = PythonOperator(task_id="extract", python_callable=extract_fn)
+    load = PythonOperator(task_id="load", python_callable=load_fn)
+    extract >> load`,
+    trap: "Главный вопрос на собесе про Airflow: «Можно ли передать DataFrame на 50 МБ из одной таски в другую через XCom?» Ответ: нет, данные кладут в S3/MinIO/staging-таблицу БД, а через XCom передают только путь/ID.",
+    check: {
+      question: "Что НЕЛЬЗЯ передавать через механизм XCom в Apache Airflow?",
+      options: ["Путь к файлу в S3", "Дату расчёта", "Большой DataFrame с десятками тысяч строк", "Количество вставленных строк"],
+      correct: 2,
+      explain: "XCom хранится в служебной базе метаданных Airflow и предназначен только для мелких метаданных."
+    }
+  },
+  {
+    id: "etl-5",
+    competency: "DWH & ETL",
+    module: "4. DWH, ETL и Modern Data Stack",
+    title: "ClickHouse (MergeTree) и основы dbt",
+    duration: "20 мин",
+    summary: "Два ключевых инструмента Modern Data Stack в российских IT-компаниях.",
+    body: [
+      {
+        heading: "ClickHouse на уровень стажёра",
+        text: "Колоночная OLAP-база (разработана в Яндексе, стоит почти везде в РФ). Главный движок: MergeTree (и ReplacingMergeTree для фоновой дедупликации). Ключ ORDER BY задаёт физическую сортировку и первичный индекс, от него напрямую зависит скорость запросов. Вставлять данные в ClickHouse нужно большими пачками (батчами), а не по одной строке; UPDATE/DELETE там дорогие (мутации)."
+      },
+      {
+        heading: "Что делает dbt (data build tool)",
+        text: "dbt отвечает за букву T в ELT: ты пишешь чистые SQL SELECT-модели, связываешь их через {{ ref('stg_orders') }}, и dbt сам строит граф зависимостей, создаёт таблицы/витрины в БД и гоняет встроенные тесты качества данных (not_null, unique, relationships)."
+      }
+    ],
+    code: `-- Таблица в ClickHouse
+CREATE TABLE events_ch (
+    event_date Date,
+    user_id    UInt64,
+    event_type LowCardinality(String)
+)
+ENGINE = MergeTree()
+PARTITION BY toYYYYMM(event_date)
+ORDER BY (event_date, user_id);`,
+    trap: "В ClickHouse нельзя вставлять по 1 строке 1000 раз в секунду: это породит тысячи мелких кусков (parts) и ошибку Too many parts. Собирай батчи минимум по 1000–10000 строк.",
+    check: {
+      question: "Как правильно загружать данные в ClickHouse?",
+      options: ["По одной строке в цикле", "Крупными пачками (батчами)", "Только через UPDATE", "ClickHouse не поддерживает INSERT"],
+      correct: 1,
+      explain: "MergeTree оптимизирован под пакетную вставку (batch insert)."
+    }
+  },
+  {
+    id: "etl-6",
+    competency: "DWH & ETL",
+    module: "4. DWH, ETL и Modern Data Stack",
+    title: "Обзорно для собеса: Apache Spark и Kafka",
+    duration: "15 мин",
+    summary: "Базовые концепты Big Data, чтобы не растеряться на вопросе сеньора.",
+    body: [
+      {
+        heading: "Apache Spark (3 главных термина)",
+        text: "1) Lazy Evaluation: трансформации (filter, select, groupBy) не выполняются сразу, а строят план (DAG). Реальный расчёт стартует только на Action (count, write, collect). 2) Narrow vs Wide трансформации: filter/map работают локально без сети (narrow), а groupBy/join требуют пересылки данных между узлами по сети (wide -> Shuffle, главное узкое место). 3) Data Skew: перекос, когда 90% ключей попали в одну партицию и один узел падает по памяти."
+      },
+      {
+        heading: "Apache Kafka (2 главных термина)",
+        text: "Распределённый брокер сообщений (шина событий). События пишутся в Топик (Topic), который разбит на Партиции (Partitions) для параллельного чтения. Читатели объединяются в Consumer Group: одну партицию внутри группы читает ровно один консьюмер."
+      }
+    ],
+    code: `# Пример PySpark (Lazy Evaluation)
+df = spark.read.parquet("s3://bucket/orders/")
+# Трансформации (ничего ещё не посчиталось):
+agg_df = df.filter("status = 'paid'").groupBy("city").sum("amount")
+# Action (запускает реальное вычисление на кластере):
+agg_df.write.mode("overwrite").parquet("s3://bucket/marts/city_rev/")`,
+    trap: "На уровне стажёра писать сложный кластерный Spark не требуют, но понимание «что такое Shuffle» и «зачем нужна Kafka» часто даёт сильный плюс.",
+    check: {
+      question: "Какая операция в Spark является Wide-трансформацией и вызывает Shuffle по сети?",
+      options: ["filter()", "select()", "groupBy() / join()", "withColumn()"],
+      correct: 2,
+      explain: "groupBy и join требуют собрать одинаковые ключи со всех узлов кластера на один узел (Shuffle)."
     }
   },
 
-  // MODULE 5: GIT & DOCKER
+  // ============ МОДУЛЬ 5. LINUX, GIT, DOCKER ============
   {
-    id: "ops-1",
-    module: "Модуль 5. Git и Docker",
-    title: "Git и GitHub: рабочий минимум инженера",
+    id: "ops-0",
+    competency: "Linux, Git & Docker",
+    module: "5. Linux, Git и Docker",
+    title: "Linux CLI и терминал: рабочий минимум",
     duration: "15 мин",
-    summary: "Все команды Git, которые реально нужны каждый день, без лишней теории.",
+    summary: "Команды, без которых невозможно работать с серверами и контейнерами.",
     body: [
       {
-        heading: "Ежедневный цикл работы",
-        text: "git status (посмотреть, что изменилось) -> git add . (подготовить файлы) -> git commit -m 'Add ETL script' (сохранить снимок локально) -> git push (отправить на GitHub). Чтобы забрать свежий код коллег: git pull."
+        heading: "Файлы, поиск и логи",
+        text: "ls -la (список со скрытыми файлами), cd, pwd, cat / head / tail -n 50 -f app.log (читать свежие строки лога в реальном времени), grep -i 'error' app.log (искать ошибки в логах), wc -l file.csv (быстро посчитать число строк в CSV)."
       },
       {
-        heading: "Ветки и .gitignore",
-        text: "Новые задачи не пишут напрямую в main. Создают ветку: git checkout -b feature/load-orders, делают коммиты, пушат и открывают Pull Request. В файл .gitignore обязательно добавляют .env, __pycache__/, .venv/ и временные CSV-файлы."
+        heading: "Процессы, права и ресурсы",
+        text: "ps aux | grep python (найти зависший скрипт), kill -9 PID, df -h (свободное место на диске, частая причина падения баз!), free -h (оперативная память), chmod +x script.sh (сделать скрипт исполняемым)."
       }
     ],
-    code: `# Начало новой задачи в отдельной ветке
-git checkout -b feat/etl-orders
-git status
-git add src/etl.py sql/mart_sales.sql
-git commit -m "Add idempotent loader for daily orders"
-git push -u origin feat/etl-orders`,
-    trap: "Никогда не коммить папку .venv (она весит сотни мегабайт) и файл .env с паролями. Всегда начинай репозиторий с файла .gitignore.",
+    code: `# Найти все строки с ERROR в последних 200 строках лога
+tail -n 200 etl.log | grep -i "ERROR"
+
+# Проверить, не кончилось ли место на диске сервера
+df -h`,
+    trap: "Если на сервере упал PostgreSQL или Airflow, первая команда инженера: df -h (проверить место на диске) и tail логов.",
     check: {
-      question: "Какие файлы ОБЯЗАТЕЛЬНО нужно добавить в .gitignore в Python-проекте?",
-      options: ["README.md и requirements.txt", ".env, .venv/ и __pycache__/", "Все .py файлы", "Dockerfile"],
+      question: "Какая команда Linux позволяет смотреть новые строки в файле app.log в реальном времени?",
+      options: ["cat app.log", "tail -f app.log", "ls -la app.log", "mkdir app.log"],
       correct: 1,
-      explain: "Секреты (.env), виртуальное окружение (.venv) и кэш Python (__pycache__) никогда не заливают в Git."
+      explain: "Флаг -f (follow) у tail выводит дописываемые строки лога в реальном времени."
+    }
+  },
+  {
+    id: "ops-1",
+    competency: "Linux, Git & Docker",
+    module: "5. Linux, Git и Docker",
+    title: "Git и GitHub: ветки, коммиты, PR и .gitignore",
+    duration: "15 мин",
+    summary: "Командная работа с кодом без потери изменений и утечки паролей.",
+    body: [
+      {
+        heading: "Цикл задачи",
+        text: "git checkout -b feat/new-mart -> правки -> git status -> git add . -> git commit -m 'Add retention mart' -> git push -u origin feat/new-mart -> открыть Pull Request."
+      },
+      {
+        heading: "Священный .gitignore",
+        text: "До первого коммита создай .gitignore с .env, .venv/, __pycache__/, *.parquet, *.csv. Залитый в публичный репо файл .env с паролями придётся не просто удалить, а полностью перевыпустить все ключи."
+      }
+    ],
+    code: `git checkout -b feat/etl-loader
+git add src/etl.py
+git commit -m "Add idempotent loader with UPSERT"
+git push -u origin feat/etl-loader`,
+    trap: "Команда git reset --hard удаляет незакоммиченные локальные правки безвозвратно. Пользуйся ей только если точно уверен.",
+    check: {
+      question: "Какие файлы обязательно должны быть в .gitignore любого Python-проекта?",
+      options: ["README.md и requirements.txt", ".env, .venv/ и __pycache__/", "Все .sql файлы", "docker-compose.yml"],
+      correct: 1,
+      explain: "Секреты (.env), виртуальное окружение и кэш никогда не коммитят в репозиторий."
     }
   },
   {
     id: "ops-2",
-    module: "Модуль 5. Git и Docker",
-    title: "Docker и docker-compose: запускаем Python + PostgreSQL одной командой",
+    competency: "Linux, Git & Docker",
+    module: "5. Linux, Git и Docker",
+    title: "Docker и docker-compose: Python + PostgreSQL",
     duration: "20 мин",
-    summary: "Почему любой пет-проект с docker-compose.yml сразу выглядит на уровень выше.",
+    summary: "Контейнеризация пайплайна, кэш слоёв Dockerfile и постоянные volumes.",
     body: [
       {
-        heading: "Зачем нужен Docker",
-        text: "Образ (Image) это замороженный чертёж: нужная версия Python, установленные библиотеки из requirements.txt и твой код. Контейнер (Container) это запущенный экземпляр этого образа. Всё изолировано и одинаково работает на Windows, macOS и Linux-сервере."
+        heading: "Порядок строк в Dockerfile (кэш слоёв)",
+        text: "Сначала делай COPY requirements.txt . и RUN pip install, и только ПОТОМ COPY . . Тогда при правке одной строчки в main.py Docker не будет заново качать pandas и psycopg2 каждую сборку."
       },
       {
-        heading: "Зачем нужен docker-compose",
-        text: "Обычно у инженера данных минимум 2 сервиса: база PostgreSQL и Python-скрипт (а позже ещё Airflow или Metabase). Файл docker-compose.yml описывает все сервисы сразу и поднимает всю инфраструктуру одной командой docker compose up -d."
+        heading: "Docker Compose и Volumes",
+        text: "docker-compose.yml поднимает сразу базу и твой скрипт одной командой docker compose up -d. Секция volumes сохраняет файлы PostgreSQL на диске хоста, чтобы база не очищалась при перезапуске контейнера."
       }
     ],
-    code: `# docker-compose.yml
-services:
-  postgres:
-    image: postgres:16
-    environment:
-      POSTGRES_DB: dwh
-      POSTGRES_USER: de_user
-      POSTGRES_PASSWORD: \${DB_PASS}
-    ports:
-      - "5432:5432"
-    volumes:
-      - pg_data:/var/lib/postgresql/data
-
-volumes:
-  pg_data:`,
-    trap: "Без секции volumes данные внутри контейнера PostgreSQL исчезнут после его пересоздания. Volumes сохраняют файлы базы на диске.",
+    code: `FROM python:3.11-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+CMD ["python", "main.py"]`,
+    trap: "В docker-compose сервисы общаются друг с другом по имени сервиса (например, host='postgres'), а не по 'localhost'!",
     check: {
-      question: "Зачем в docker-compose.yml для PostgreSQL прописывают секцию volumes?",
-      options: ["Чтобы ускорить интернет", "Чтобы данные базы не удалились при перезапуске или удалении контейнера", "Чтобы открыть порт 5432", "Чтобы задать пароль"],
+      question: "Почему в Dockerfile сначала копируют requirements.txt и ставят зависимости, а только потом делают COPY . .?",
+      options: ["Иначе Docker выдаст ошибку", "Чтобы кэшировать слой с установленными библиотеками и не переустанавливать их при каждой правке кода", "Так образ весит в 10 раз меньше", "Это нужно только на Windows"],
       correct: 1,
-      explain: "Контейнеры эфемерны. Volume монтирует постоянное хранилище диска, чтобы база переживала перезапуски."
+      explain: "Если requirements.txt не менялся, Docker мгновенно берёт готовый слой pip install из кэша."
     }
   },
 
-  // MODULE 6: INTERVIEW & METRICS
+  // ============ МОДУЛЬ 6. МЕТРИКИ, A/B, УПАКОВКА ============
   {
     id: "int-1",
-    module: "Модуль 6. Собеседования и проекты",
-    title: "Базовые продуктовые метрики: DAU/MAU, Retention, LTV, CAC, Churn",
+    competency: "Metrics & Cases",
+    module: "6. Метрики, A/B и Упаковка",
+    title: "Продуктовые метрики и дерево декомпозиции",
     duration: "15 мин",
-    summary: "Словарь бизнеса, который спрашивают на стажировках в 2ГИС, Т-Банке, Ozon и Яндексе.",
+    summary: "Как рассуждать вслух на бизнес-кейсах Авито, Ozon, 2ГИС и Т-Банка.",
     body: [
       {
-        heading: "Главные 6 метрик",
-        text: "DAU / WAU / MAU: число уникальных активных пользователей за день / неделю / месяц. Retention (удержание): какой процент пользователей, пришедших в день 0, вернулся на день 7 или 30. Churn (отток): процент ушедших клиентов. ARPU: средняя выручка на одного пользователя (Выручка / Все пользователи). ARPPU: средняя выручка на одного ПЛАТЯЩЕГО пользователя. LTV: сколько денег клиент приносит за всё время жизни, CAC: сколько стоит его привлечь (здоровый бизнес: LTV > 3 * CAC)."
+        heading: "Главные метрики",
+        text: "DAU/WAU/MAU (уникальные активные), Retention Day N (доля вернувшихся на N-й день), Churn (отток), Conversion Rate (конверсия шага воронки), ARPU (выручка на всех активных), ARPPU (выручка на платящих), AOV (средний чек), LTV > 3 * CAC."
       },
       {
-        heading: "Как решать кейс «упала выручка на 15%»",
-        text: "Не угадывай наугад, а иди по дереву метрик сверху вниз: 1) Проверить, не сломался ли трекинг / выгрузка данных. 2) Разложить выручку: Выручка = Трафик * Конверсия * Средний чек * Частота покупок. 3) Разбить по срезам: город, платформа (iOS/Android/Web), канал привлечения, категория товара. Найти конкретный сломанный сегмент."
+        heading: "Алгоритм кейса «выручка упала на 20%»",
+        text: "Шаг 1: исключить поломку трекинга/ETL (проверить сырые логи). Шаг 2: разложить по формуле Выручка = Трафик * CR * AOV * Частота. Шаг 3: проверить срезы (iOS/Android/Web, город, канал, категория товара, релизы накануне)."
       }
     ],
-    code: `-- Дерево декомпозиции выручки:
--- Revenue = Users * Conversion_Rate * Orders_per_Buyer * AOV
--- 1. Проверка качества данных (нет ли падения логов?)
--- 2. Внешние факторы (праздники, сезонность, конкуренты)
--- 3. Разрез по платформам (Web / iOS / Android) и регионам`,
-    trap: "Самый частый провал на продуктовом кейсе: сразу начать предлагать «запустить рекламу», даже не проверив, а не сломался ли сам сбор данных или кнопка оплаты на iOS.",
+    code: `-- Дерево метрик выручки:
+-- Revenue = Active_Users * Paying_Share * Orders_per_Buyer * AOV
+-- Проверка срезов:
+-- 1) Поломка данных / выгрузки?
+-- 2) Сезонность / праздники / сбой платёжного шлюза?
+-- 3) Срез по ОС (iOS vs Android), регионам, версиям приложения`,
+    trap: "Самая частая ошибка стажёров: сразу предлагать «давайте дадим скидку», не проверив данные и не найдя причину падения.",
     check: {
-      question: "С чего правильно начать разбор кейса «Вчера выручка в приложении упала на 20%»?",
-      options: ["Предложить дать всем скидку 10%", "Проверить корректность данных/логирования и разложить выручку по срезам (платформа, регион, этап воронки)", "Уволить маркетолога", "Подождать ещё неделю"],
+      question: "Чем ARPPU отличается от ARPU?",
+      options: ["ARPU считают в долларах, ARPPU в рублях", "ARPU делит выручку на всех активных пользователей, а ARPPU только на платящих", "ARPPU всегда меньше ARPU", "Это одно и то же"],
       correct: 1,
-      explain: "Первым делом всегда исключают технический сбой в данных, затем декомпозируют метрику по срезам."
+      explain: "ARPPU = Revenue / Paying Users, поэтому ARPPU всегда больше или равен ARPU."
+    }
+  },
+  {
+    id: "int-3",
+    competency: "Metrics & Cases",
+    module: "6. Метрики, A/B и Упаковка",
+    title: "Статистика и A/B-тесты: p-value и ошибки I/II рода",
+    duration: "20 мин",
+    summary: "Точные формулировки, на которых режут кандидатов на стажировках.",
+    body: [
+      {
+        heading: "Что такое p-value (правильное определение)",
+        text: "p-value это вероятность получить такое же или ещё более сильное отклонение между группами A и B ПРИ УСЛОВИИ, что на самом деле разницы нет (верна нулевая гипотеза H0). НЕ говори «это вероятность, что результат случайный», на собесе в Яндекс и Т-Банк за это сразу снижают балл."
+      },
+      {
+        heading: "Ошибки I и II рода (alpha и beta)",
+        text: "Ошибка I рода (False Positive, alpha, обычно 5%): мы решили, что фича сработала, а на деле эффекта нет (выкатили бесполезную или вредную фичу). Ошибка II рода (False Negative, beta, обычно 20%, мощность 1-beta = 80%): эффект был, но мы его не заметили и выкинули хорошую идею."
+      },
+      {
+        heading: "Главные ошибки проведения A/B-теста",
+        text: "Проблема подглядывания (peeking: останавливать тест раньше срока, как только p-value стал < 0.05), неравномерное разбиение (SRM), сетевой эффект между группами."
+      }
+    ],
+    code: `# Основные критерии для A/B:
+# - Средние / непрерывные метрики (AOV, время): t-test Стьюдента (при достаточной выборке по ЦПТ)
+# - Доли / конверсии (CR): z-test для пропорций или Хи-квадрат (Chi-square)
+# - Сильные выбросы / ранги: тест Манна-Уитни (но он проверяет не среднее!)`,
+    trap: "Никогда не останавливай A/B-тест в первый же день, когда p-value опустился ниже 0.05: размер выборки (MDE) фиксируется ДО старта эксперимента.",
+    check: {
+      question: "Мы выкатили новую кнопку, посчитав её лучше старой, хотя на самом деле разницы нет. Какую ошибку мы совершили?",
+      options: ["Ошибку I рода (False Positive / alpha)", "Ошибку II рода (False Negative / beta)", "Ошибку деления на ноль", "Ошибку выжившего"],
+      correct: 0,
+      explain: "Ложное обнаружение несуществующего эффекта это ошибка I рода (alpha)."
     }
   },
   {
     id: "int-2",
-    module: "Модуль 6. Собеседования и проекты",
-    title: "Как упаковать 2 пет-проекта и резюме стажёра без воды",
+    competency: "Metrics & Cases",
+    module: "6. Метрики, A/B и Упаковка",
+    title: "Упаковка GitHub и резюме стажёра без нейрослопа",
     duration: "15 мин",
-    summary: "Что рекрутер и тимлид реально открывают в твоём GitHub за 30 секунд.",
+    summary: "Как сделать так, чтобы рекрутер и тимлид сами позвали на техсобес.",
     body: [
       {
-        heading: "Анатомия сильного README.md на GitHub",
-        text: "В каждом проекте сверху вниз: 1) В чём бизнес-задача (2 предложения). 2) Схема архитектуры (простая текстовая схема: API -> Python -> Postgres -> Витрины -> Дашборд). 3) Стек технологий. 4) Как запустить проект локально в 2 команды (docker compose up). 5) Скриншот итогового результата / дашборда."
+        heading: "Что должно быть в каждом из 2 проектов на GitHub",
+        text: "1) Понятный README: бизнес-задача в 2 предложениях, схема пайплайна, стек, запуск в 2 команды (docker compose up), скриншот дашборда или вывода. 2) Чистая структура папок (src/, sql/, tests/, docker-compose.yml, .gitignore). 3) Ноль зашитых паролей и ноль чужого непонятного кода."
       },
       {
-        heading: "Чистое IT-резюме на 1 страницу",
-        text: "Заголовок: «Стажёр Data Engineer / BI-аналитик (Python, SQL)». Вуз: НГТУ, Бизнес-информатика (реальный возраст открыт). Стек: строго то, что реально знаешь. Блок «Проекты»: 2 твоих репозитория с прямыми ссылками и конкретными инженерными деталями (идемпотентная загрузка, оконные SQL-витрины, Docker). Никаких карточек маркетплейсов и общих фраз про «системный подход»."
+        heading: "Резюме на 1 страницу",
+        text: "Одна чёткая роль: «Стажёр Data Engineer / BI-аналитик (Python, SQL)». Открытый реальный возраст и вуз (НГТУ, Бизнес-информатика). Вверху сразу 2 ссылки на проекты GitHub с инженерными фактами (идемпотентный UPSERT, оконные SQL-витрины, Docker, pytest)."
       }
     ],
-    code: `# Пример сильного описания проекта в резюме:
-ETL-пайплайн и витрина данных e-commerce (Python, PostgreSQL, Docker)
-- Написал идемпотентный Python-загрузчик данных из REST API в слой raw/dds (UPSERT).
-- Построил SQL-витрины (выручка, Retention, топ-товары) с оконными функциями и индексами.
-- Упаковал сервис и PostgreSQL в docker-compose; добавил тесты качества данных.
-GitHub: github.com/v-varaksin/ecommerce-etl-dwh`,
-    trap: "Тимлид обязательно откроет твой самый верхний файл на GitHub и спросит «зачем ты тут написал именно эту строчку?». Никогда не пушь код, который сам не понимаешь.",
+    code: `Структура эталонного репозитория на GitHub:
+ecommerce-etl-dwh/
+├── docker-compose.yml
+├── Dockerfile
+├── requirements.txt
+├── .env.example
+├── .gitignore
+├── sql/
+│   ├── 01_init_schemas.sql
+│   └── 02_build_marts.sql
+├── src/
+│   └── loader.py
+├── tests/
+│   └── test_loader.py
+└── README.md`,
+    trap: "Обязательно клади файл .env.example с пустыми шаблонами (DB_PASS=your_pass), чтобы любой разработчик видел, какие переменные нужны для запуска.",
     check: {
-      question: "Что тимлид смотрит в первую очередь, открыв ссылку на твой GitHub из резюме?",
-      options: ["Количество звёзд на репозитории", "Понятный README (задача, архитектура, запуск) и чистоту кода без зашитых паролей", "Красивую анимацию на странице профиля", "Дату регистрации аккаунта"],
+      question: "Как правильно показать в репозитории, какие переменные окружения нужны для запуска проекта?",
+      options: ["Залить настоящий .env с паролями", "Добавить файл .env.example с пустыми/тестовыми значениями, а реальный .env скрыть в .gitignore", "Написать пароли в комментариях в main.py", "Не указывать их вообще"],
       correct: 1,
-      explain: "Понятный README и аккуратный код без секретов сразу показывают инженерную культуру."
+      explain: ".env.example это стандарт индустрии: показывает структуру настроек без утечки секретов."
     }
   }
 ];
